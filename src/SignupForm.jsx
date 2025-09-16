@@ -5,6 +5,9 @@ export default function SignupForm() {
     username: "",
     password: ""
   });
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   const handleChange = (e) => {
     setFormData({
@@ -15,15 +18,43 @@ export default function SignupForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setMessage("");
+    setError("");
+    setLoading(true);
 
-    const response = await fetch("https://flask-backend-cep1.onrender.com", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData)
-    });
+    try {
+      const response = await fetch(
+        "https://flask-backend-cep1.onrender.com/register",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formData)
+        }
+      );
 
-    const data = await response.json();
-    alert(data.message);
+      // If backend didn’t respond with 200 OK
+      if (!response.ok) {
+        let errData = {};
+        try {
+          errData = await response.json();
+        } catch {
+          errData = { message: "Unknown server error ❌" };
+        }
+        throw new Error(errData.message || "Request failed");
+      }
+
+      const data = await response.json();
+      setMessage(data.message); // ✅ Success
+    } catch (err) {
+      // Catch network/CORS/other errors
+      setError(
+        err.message.includes("Failed to fetch")
+          ? "⚠️ Could not reach backend. Check CORS or server status."
+          : err.message
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -31,24 +62,15 @@ export default function SignupForm() {
       onSubmit={handleSubmit}
       className="flex flex-col gap-4 w-64 mx-auto mt-10"
     >
-      <div className="relative">
-  <input
-    type="text"
-    name="username"
-    placeholder=" "
-    value={formData.username}
-    onChange={handleChange}
-    className="peer border p-2 rounded w-full placeholder-transparent focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-    required
-  />
-  <label
-    htmlFor="username"
-    className="absolute left-2 top-2 text-gray-500 text-sm transition-all peer-placeholder-shown:top-2 peer-placeholder-shown:text-black-400 peer-placeholder-shown:text-base peer-focus:top-[-8px] peer-focus:text-blue-500 peer-focus:text-sm bg-white px-1"
-  >
-    Username
-  </label>
-</div>
-
+      <input
+        type="text"
+        name="username"
+        placeholder="Username"
+        value={formData.username}
+        onChange={handleChange}
+        className="border p-2 rounded"
+        required
+      />
 
       <input
         type="password"
@@ -57,14 +79,21 @@ export default function SignupForm() {
         value={formData.password}
         onChange={handleChange}
         className="border p-2 rounded"
+        required
       />
 
       <button
         type="submit"
-        className="bg-blue-500 text-white p-2 rounded hover:bg-blue-600"
+        disabled={loading}
+        className={`p-2 rounded text-white ${
+          loading ? "bg-gray-400" : "bg-blue-500 hover:bg-blue-600"
+        }`}
       >
-        Register
+        {loading ? "Registering..." : "Register"}
       </button>
+
+      {message && <p className="text-green-600">{message}</p>}
+      {error && <p className="text-red-600">{error}</p>}
     </form>
   );
 }
